@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
-from krheritage.models import HeritageDetail
+from krheritage.models import HeritageDetail, HeritageImage
 from krheritage.services.search import SearchService
 
 
@@ -21,6 +21,14 @@ class HeritageDetailService:
         ccba_ctcd: str,
     ) -> HeritageDetail:
         return (await self.search.details(ccba_kdcd, ccba_asno, ccba_ctcd))
+
+    async def images(
+        self,
+        ccba_kdcd: str,
+        ccba_asno: str,
+        ccba_ctcd: str,
+    ) -> tuple[HeritageImage, ...]:
+        return await self.search.images(ccba_kdcd, ccba_asno, ccba_ctcd)
 
     def iter_all_details(
         self,

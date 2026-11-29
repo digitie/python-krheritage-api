@@ -32,6 +32,13 @@ def parse_payload(content: bytes, content_type: str | None = None) -> dict[str, 
 
 
 def xml_to_dict(content: bytes) -> dict[str, Any]:
+    root = xml_root(content)
+    return {root.tag: _element_to_value(root)}
+
+
+def xml_root(content: bytes) -> Any:
+    """Parse XML bytes into the root element (lxml when available, recover mode)."""
+
     try:
         if lxml_etree is not None:
             parser = lxml_etree.XMLParser(recover=True, resolve_entities=False)
@@ -42,7 +49,7 @@ def xml_to_dict(content: bytes) -> dict[str, Any]:
         raise PayloadParseError("invalid XML payload", len(content), content[:80]) from exc
     if root is None:
         raise PayloadParseError("empty XML payload", len(content), content[:80])
-    return {root.tag: _element_to_value(root)}
+    return root
 
 
 def _element_to_value(element: Any) -> Any:

@@ -4,6 +4,7 @@ from pydantic import Field, field_validator, model_validator
 
 from krheritage.codes import HeritageDomain, HeritageType, KoglLicense, domain_for_type
 from krheritage.models.base import KrHeritageModel
+from krheritage.models.media import HeritageImage
 
 
 class HeritageKey(KrHeritageModel):
@@ -77,6 +78,9 @@ class HeritageDetail(HeritageSummary):
     location_text: str | None = Field(default=None, alias="ccbaLcad")
     content: str | None = None
     content_html: str | None = None
+    # ``details()`` never fills this: images come from a separate endpoint
+    # (``SearchService.images``). Callers that fetch both attach them here.
+    images: tuple[HeritageImage, ...] = ()
 
     @model_validator(mode="after")
     def _require_complete_key(self) -> HeritageDetail:
