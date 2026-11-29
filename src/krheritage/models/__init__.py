@@ -6,7 +6,7 @@ from krheritage.models.gis import GeoFeature, GeoFeatureCollection, GeoGeometry
 from krheritage.models.heritage import HeritageDetail, HeritageKey, HeritageSummary
 from krheritage.models.intangible import IntangibleRecord
 from krheritage.models.legacy import LegacyRecord
-from krheritage.models.media import MediaImage, MediaVideo, Narration
+from krheritage.models.media import HeritageImage, MediaImage, MediaVideo, Narration
 from krheritage.models.research import (
     ArchaeologyJournal,
     DancheongPigment,
@@ -23,6 +23,7 @@ __all__ = [
     "GeoGeometry",
     "HeritageDetail",
     "HeritageEvent",
+    "HeritageImage",
     "HeritageKey",
     "HeritageSummary",
     "HyanggyoSurvey",

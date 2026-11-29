@@ -2,6 +2,16 @@
 
 이 프로젝트의 주요 변경 사항을 기록한다.
 
+## [0.1.2] - 2026-11-29
+
+### 추가
+
+- `client.search.images(ccba_kdcd, ccba_asno, ccba_ctcd)`(alias `client.heritage.images`): `SearchImageOpenapi.do` 이미지 목록을 typed `HeritageImage`(`sn`·`image_url`·`image_nuri`·`description`) tuple로, 응답 순서대로 돌려준다. live 응답은 이미지 전부를 `<item>` 하나 안에 `sn`/`imageNuri`/`imageUrl`/`ccimDesc` 반복으로 담는다. 태그별로 묶는 파싱은 병렬 목록만 남기므로, 문서 순서로 행을 복원한다(현재 행에 이미 있는 태그가 다시 나오면 다음 행). 그래서 한 행에서 태그 하나가 빠져도 뒤 행이 밀리지 않는다. `imageUrl`이 빈 행은 버리고, 오류 envelope는 다른 endpoint처럼 `ApiErrorResponse`로 올린다.
+- `imageNuri`는 원값 그대로 둔다(2026-11-29 실측 `A/F`·`B/F`·`C/F`·`D/F`). 공공누리 유형과의 대응표를 공식 문서로 확인하지 못해 `KoglLicense`로 바꾸지 않는다.
+- `HeritageDetail.images`(기본 빈 tuple): `details()`는 채우지 않는다. 이미지를 함께 쓰는 호출자가 `images()` 결과를 붙인다.
+- live 응답 원문 fixture `tests/fixtures/image_list_11_0000010000000_11.xml`(서울 숭례문, 28장).
+- `krheritage.transport.parser.xml_root()`: XML 바이트 → root element(기존 `xml_to_dict`가 이것을 쓴다).
+
 ## [0.1.1] - 2026-10-22
 
 ### 수정

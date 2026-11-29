@@ -8,6 +8,7 @@ from typing import Any
 from krheritage.debug import redact_sensitive
 from krheritage.exceptions import ApiErrorResponse, PayloadParseError
 from krheritage.transport import parse_payload
+from krheritage.transport.parser import xml_root
 
 
 def parsed_result(content: bytes, *, api_key: str | None = None) -> Mapping[str, Any]:
@@ -79,6 +80,44 @@ def result_items(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     if isinstance(value, list | tuple):
         return [item for item in value if isinstance(item, Mapping)]
     return []
+
+
+_IMAGE_ROW_TAGS = frozenset({"sn", "imageNuri", "imageUrl", "ccimDesc"})
+
+
+def image_rows(content: bytes) -> list[dict[str, str]]:
+    """Rebuild ``SearchImageOpenapi`` rows from XML document order.
+
+    Every ``<item>`` is read child by child. Only the image tags
+    (``sn``/``imageNuri``/``imageUrl``/``ccimDesc``) count; a tag that is
+    already present in the current row closes it and opens the next one. That
+    handles both the live shape (all images as repeated runs inside one
+    ``<item>``) and one image per ``<item>``. A JSON body has no document order
+    to recover and yields no rows.
+    """
+
+    if _is_json_body(content):
+        return []
+    root = xml_root(content)
+    rows: list[dict[str, str]] = []
+    for item in root.iter("item"):
+        row: dict[str, str] = {}
+        for child in item:
+            tag = child.tag
+            if not isinstance(tag, str) or tag not in _IMAGE_ROW_TAGS:
+                continue
+            if tag in row:
+                rows.append(row)
+                row = {}
+            row[tag] = (child.text or "").strip()
+        if row:
+            rows.append(row)
+    return rows
+
+
+def _is_json_body(content: bytes) -> bool:
+    stripped = content.lstrip()
+    return stripped.startswith((b"{", b"["))
 
 
 def int_value(value: Any, default: int = 0) -> int:

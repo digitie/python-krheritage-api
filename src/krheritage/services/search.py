@@ -5,10 +5,11 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from krheritage.models import HeritageDetail, HeritageSummary, PaginatedResult
+from krheritage.models import HeritageDetail, HeritageImage, HeritageSummary, PaginatedResult
 from krheritage.services._payload import (
     clean_html_text,
     heritage_model_mapping,
+    image_rows,
     int_value,
     parsed_result,
     result_items,
@@ -91,6 +92,35 @@ class SearchService:
         mapped["content_html"] = str(content) if content not in (None, "") else None
         mapped["content"] = clean_html_text(content)
         return HeritageDetail.model_validate(mapped)
+
+    async def images(
+        self,
+        ccba_kdcd: str,
+        ccba_asno: str,
+        ccba_ctcd: str,
+    ) -> tuple[HeritageImage, ...]:
+        """Image list of one heritage record (``SearchImageOpenapi.do``), in response order.
+
+        The live response nests every image inside one ``<item>`` as repeated
+        ``sn``/``imageNuri``/``imageUrl``/``ccimDesc`` runs, so a tag-grouping
+        parse would only give parallel lists. Rows are rebuilt from document
+        order instead: a tag that repeats inside the current row starts the next
+        row, which keeps a row intact even when one of its tags is missing.
+        Rows without ``imageUrl`` are dropped.
+        """
+        params = {
+            "ccbaKdcd": ccba_kdcd,
+            "ccbaAsno": ccba_asno,
+            "ccbaCtcd": ccba_ctcd,
+        }
+        content = await self.transport.get(f"{self.base_url}/SearchImageOpenapi.do", params=params)
+        # Error envelopes raise here exactly like the other endpoints.
+        parsed_result(content, api_key=self.api_key)
+        return tuple(
+            HeritageImage.model_validate(row)
+            for row in image_rows(content)
+            if (row.get("imageUrl") or "").strip()
+        )
 
     async def iter_pages(
         self,
