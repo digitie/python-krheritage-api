@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 
+from krheritage._drift import SchemaDriftMode, validate_schema_drift_mode
 from krheritage._ratelimit import AsyncTokenBucket
 from krheritage.catalog import EndpointCatalogRow, get_api_catalog_entry
 from krheritage.config import HeritageConfig
@@ -38,7 +39,14 @@ class HeritageClient:
         timeout: float = 30.0,
         rate_limiter: AsyncTokenBucket | None = None,
         session: httpx.AsyncClient | None = None,
+        schema_drift: SchemaDriftMode = "raise",
     ) -> None:
+        """``schema_drift``: 원천 응답의 선언 필드 key가 통째로 사라졌을 때의 처리.
+
+        기본 ``"raise"``는 :class:`~krheritage.exceptions.SchemaDriftError`, ``"warn"``은
+        ``krheritage`` logger 경고만 남기고 종전처럼 None 필드로 계속한다.
+        """
+        self.schema_drift: SchemaDriftMode = validate_schema_drift_mode(schema_drift)
         self.config = HeritageConfig.from_env(
             api_key=api_key,
             cache_dir=cache_dir,
@@ -52,12 +60,14 @@ class HeritageClient:
             transport=self._transport,
             base_url=self.config.heritage_base_url,
             api_key=self.config.api_key,
+            schema_drift=self.schema_drift,
         )
         self.heritage = HeritageDetailService(search=self.search)
         self.event = EventService(
             transport=self._transport,
             base_url=self.config.heritage_base_url,
             api_key=self.config.api_key,
+            schema_drift=self.schema_drift,
         )
         self.gis = GisService(
             transport=self._transport,

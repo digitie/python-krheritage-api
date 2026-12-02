@@ -55,7 +55,10 @@ async def test_search_service_iter_all_details_uses_list_and_detail_endpoints() 
         </result>
         """,
     )
-    service = SearchService(transport=transport, base_url="http://www.khs.go.kr/cha")
+    # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+    service = SearchService(
+        transport=transport, base_url="http://www.khs.go.kr/cha", schema_drift="warn"
+    )
 
     items = [
         item async for item in service.iter_all_details(page_size=100, max_pages=1, ccba_kdcd="25")
@@ -106,7 +109,10 @@ async def test_search_service_iter_all_details_skips_rows_with_incomplete_key(
         </result>
         """,
     )
-    service = SearchService(transport=transport, base_url="http://www.khs.go.kr/cha")
+    # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+    service = SearchService(
+        transport=transport, base_url="http://www.khs.go.kr/cha", schema_drift="warn"
+    )
 
     with caplog.at_level(logging.WARNING, logger="krheritage.services.search"):
         items = [item async for item in service.iter_all_details(page_size=100, max_pages=1)]
@@ -119,7 +125,12 @@ async def test_search_service_iter_all_details_skips_rows_with_incomplete_key(
         {"ccbaKdcd": "25", "ccbaAsno": "0000001", "ccbaCtcd": "11"},
     )
     # 결측 row는 조용히 버리지 않는다 — 식별 가능한 정보가 경고에 남아야 한다.
-    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    # 합성 응답이라 형식 변경 경고(``krheritage`` logger)도 남는다 — 결측 row 경고만 센다.
+    warnings = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.WARNING and record.name == "krheritage.services.search"
+    ]
     assert len(warnings) == 1
     assert "Broken Row" in warnings[0].getMessage()
     assert "ccbaAsno=None" in warnings[0].getMessage()
@@ -147,7 +158,10 @@ async def test_search_service_details_merges_result_level_identifiers() -> None:
         </result>
         """,
     )
-    service = SearchService(transport=transport, base_url="http://www.khs.go.kr/cha")
+    # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+    service = SearchService(
+        transport=transport, base_url="http://www.khs.go.kr/cha", schema_drift="warn"
+    )
 
     detail = await service.details("11", "0000010000000", "11")
 
@@ -177,7 +191,10 @@ async def test_search_service_details_rejects_identifier_less_payload() -> None:
         </result>
         """,
     )
-    service = SearchService(transport=transport, base_url="http://www.khs.go.kr/cha")
+    # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+    service = SearchService(
+        transport=transport, base_url="http://www.khs.go.kr/cha", schema_drift="warn"
+    )
 
     with pytest.raises(ValidationError, match="missing composite key"):
         (await service.details("99", "9999999999999", "99"))

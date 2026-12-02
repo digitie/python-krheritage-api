@@ -51,3 +51,30 @@ class ApiErrorResponse(KrHeritageError):
     def __str__(self) -> str:
         return f"{self.code}: {self.message}"
 
+
+
+class SchemaDriftError(PayloadParseError):
+    """원천 응답 형식이 바뀌어 선언된 필드의 key가 응답 전체에서 사라졌을 때의 오류.
+
+    ``missing_fields``는 사라진 모델 필드 → 찾아본 원천 key 별칭, ``unmapped_keys``는
+    응답에 있지만 어떤 별칭에도 맞지 않는 key(최대 10개)다. 값은 담지 않는다.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        endpoint: str,
+        missing_fields: dict[str, tuple[str, ...]],
+        unmapped_keys: tuple[str, ...] = (),
+        unverified_fields: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message, 0, b"")
+        self.endpoint = endpoint
+        self.missing_fields = missing_fields
+        self.unmapped_keys = unmapped_keys
+        # 사라진 필드 중 실측 없이 명세로만 아는 것(메시지의 ``[미검증]``).
+        self.unverified_fields = unverified_fields
+
+    def __str__(self) -> str:
+        return self.reason

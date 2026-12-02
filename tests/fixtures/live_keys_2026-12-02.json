@@ -1,0 +1,84 @@
+{
+ "_note": "2026-12-02 live 응답의 key 이름만(값 없음). keys=key별 등장 행 수.",
+ "SearchKindOpenapiList": {
+  "items": 30,
+  "keys": {
+   "sn": 30,
+   "no": 30,
+   "ccmaName": 30,
+   "ccbaMnm1": 30,
+   "ccbaMnm2": 30,
+   "ccbaCtcdNm": 30,
+   "ccsiName": 30,
+   "ccbaAdmin": 30,
+   "ccbaKdcd": 30,
+   "ccbaCtcd": 30,
+   "ccbaAsno": 30,
+   "ccbaCncl": 30,
+   "ccbaCpno": 30,
+   "longitude": 30,
+   "latitude": 30,
+   "regDt": 30
+  }
+ },
+ "SearchKindOpenapiDt": {
+  "items": 5,
+  "keys": {
+   "ccbaKdcd": 5,
+   "ccbaAsno": 5,
+   "ccbaCtcd": 5,
+   "ccbaCpno": 5,
+   "longitude": 5,
+   "latitude": 5,
+   "ccmaName": 5,
+   "ccbaMnm1": 5,
+   "ccbaMnm2": 5,
+   "gcodeName": 5,
+   "bcodeName": 5,
+   "mcodeName": 5,
+   "scodeName": 5,
+   "ccbaQuan": 5,
+   "ccbaAsdt": 5,
+   "ccbaCtcdNm": 5,
+   "ccsiName": 5,
+   "ccbaLcad": 5,
+   "ccceName": 5,
+   "ccbaPoss": 5,
+   "ccbaAdmin": 5,
+   "ccbaCncl": 5,
+   "ccbaCndt": 5,
+   "imageUrl": 5,
+   "content": 5
+  }
+ },
+ "selectEventListOpenapi": {
+  "items": 134,
+  "keys": {
+   "seqNo": 134,
+   "siteCode": 134,
+   "subTitle": 134,
+   "subContent": 134,
+   "sDate": 134,
+   "eDate": 134,
+   "groupName": 134,
+   "contact": 134,
+   "subDesc": 134,
+   "subPath": 134,
+   "subDesc_2": 134,
+   "subDesc_3": 134,
+   "mainImageTemp": 134,
+   "sido": 134,
+   "gugun": 134,
+   "subDate": 134
+  }
+ },
+ "SearchImageOpenapi": {
+  "items": 1,
+  "keys": {
+   "sn": 1,
+   "imageNuri": 1,
+   "imageUrl": 1,
+   "ccimDesc": 1
+  }
+ }
+}

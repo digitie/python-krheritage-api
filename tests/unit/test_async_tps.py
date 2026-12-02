@@ -45,9 +45,12 @@ async def test_public_services_pages_debug_and_two_clients_share_budget():
         return httpx.Response(200, content=content)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as session:
+        # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
         async with (
-            HeritageClient(session=session, rate_limiter=bucket, max_rps=-1) as first,
-            HeritageClient(session=session, rate_limiter=bucket) as second,
+            HeritageClient(
+                session=session, rate_limiter=bucket, max_rps=-1, schema_drift="warn"
+            ) as first,
+            HeritageClient(session=session, rate_limiter=bucket, schema_drift="warn") as second,
         ):
             rows = [row async for row in first.heritage.iter_all_details(page_size=1)]
             assert rows[0].name_ko == "Sungnyemun"
@@ -214,7 +217,8 @@ async def test_redirect_stream_is_discarded_without_reading_body():
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(handler), follow_redirects=True
     ) as session:
-        async with HeritageClient(session=session) as client:
+        # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+        async with HeritageClient(session=session, schema_drift="warn") as client:
             assert (await client.search.list()).items
     assert stream.closed
 
@@ -224,7 +228,8 @@ async def test_debug_validates_original_coordinates_before_redacting_output():
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(200, content=content))
     ) as session:
-        async with HeritageClient(api_key="127", session=session) as client:
+        # 합성 응답은 일부 key만 담는다 — 형식 변경 검사는 test_schema_drift.py가 본다.
+        async with HeritageClient(api_key="127", session=session, schema_drift="warn") as client:
             assert (await client.search.list()).items
             run = await client.debug_fetch("khs-search-list")
     assert not run.validation_errors
