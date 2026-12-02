@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel
@@ -19,8 +20,40 @@ from krheritage.exceptions import SchemaDriftError
 SchemaDriftMode = Literal["raise", "warn"]
 SCHEMA_DRIFT_MODES: tuple[SchemaDriftMode, ...] = ("raise", "warn")
 
-FieldAliases = Mapping[str, tuple[str, ...]]
-"""모델 필드 → 원천 key 별칭(대소문자 구분 — pydantic alias와 같은 규칙)."""
+LIVE_2026_12_02 = "2026-12-02 live 응답 실측(tests/fixtures/live_keys_2026-12-02.json)"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceField:
+    """원천 필드 하나: 받아들이는 key 이름(대소문자 구분)과 그 근거.
+
+    ``verified=True``는 실제 응답 표본으로 key가 온다는 것을 확인한 필드로, 사라지면 기본 raise다.
+    ``verified=False``(명세·추정만)는 사라져도 모드와 무관하게 경고만 낸다. 지금 표의 필드는 모두
+    2026-12-02 실측이라 ``verified=True``다. 미검증 필드를 올리려면 읽기 전용 GET으로 실제 응답을
+    떠서 key 이름을 ``tests/fixtures/live_keys_<날짜>.json``에 남기고 표에서 :func:`live`로 바꾼다.
+    """
+
+    aliases: tuple[str, ...]
+    verified: bool
+    source: str
+
+
+FieldAliases = Mapping[str, SourceField]
+"""모델 필드 → 원천 필드."""
+
+
+def live(
+    fields: Mapping[str, tuple[str, ...]], source: str = LIVE_2026_12_02
+) -> dict[str, SourceField]:
+    """실측 표본으로 확인한 필드 표."""
+
+    return {name: SourceField(aliases, True, source) for name, aliases in fields.items()}
+
+
+def unverified(fields: Mapping[str, tuple[str, ...]], source: str) -> dict[str, SourceField]:
+    """명세·추정으로만 아는 필드 표(사라져도 경고만)."""
+
+    return {name: SourceField(aliases, False, source) for name, aliases in fields.items()}
 
 _LOGGER = logging.getLogger("krheritage")
 _MAX_UNMAPPED_KEYS = 10
@@ -55,7 +88,8 @@ def check_schema_drift(
 
     행이 없으면 아무것도 하지 않는다. 값이 빈 key(빈 CDATA 등)는 있는 것으로 본다 —
     키 부재와 값 비어 있음은 다르다. 일부 행에만 key가 없는 것은 정상(희소 필드)이다.
-    ``mode="warn"``이면 ``krheritage`` logger에 경고만 남긴다. 메시지에 값은 싣지 않는다.
+    검증된 필드가 사라지면 ``mode``를 따르고(기본 raise), 미검증 필드만 사라지면 항상 경고다.
+    모든 drift는 ``krheritage`` logger에 필드·key 이름만으로 남는다(값 없음).
     """
 
     keys: dict[str, None] = {}
@@ -67,22 +101,31 @@ def check_schema_drift(
     if not rows or not schema:
         return
     missing = {
-        field: aliases
-        for field, aliases in schema.items()
-        if not any(alias in keys for alias in aliases)
+        field: spec.aliases
+        for field, spec in schema.items()
+        if not any(alias in keys for alias in spec.aliases)
     }
     if not missing:
         return
-    known = {alias for aliases in schema.values() for alias in aliases}
+    unverified_fields = tuple(field for field in missing if not schema[field].verified)
+    known = {alias for spec in schema.values() for alias in spec.aliases}
     unmapped = tuple(key for key in keys if key not in known)[:_MAX_UNMAPPED_KEYS]
-    detail = "; ".join(f"{field}<-{list(aliases)}" for field, aliases in missing.items())
+    detail = "; ".join(
+        f"{field}<-{list(aliases)}" + ("[미검증]" if field in unverified_fields else "")
+        for field, aliases in missing.items()
+    )
     message = (
         f"krheritage {endpoint} schema drift: no key for declared fields ({detail}) "
         f"in any of {rows} rows; unmapped keys={list(unmapped)}"
     )
-    if mode == "warn":
+    if mode == "warn" or len(unverified_fields) == len(missing):
         _LOGGER.warning(message)
         return
+    _LOGGER.error(message)
     raise SchemaDriftError(
-        message, endpoint=endpoint, missing_fields=dict(missing), unmapped_keys=unmapped
+        message,
+        endpoint=endpoint,
+        missing_fields=dict(missing),
+        unmapped_keys=unmapped,
+        unverified_fields=unverified_fields,
     )

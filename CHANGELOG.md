@@ -11,10 +11,12 @@
   행에서 None이었다(이미지는 tag가 바뀌면 0장). 값이 빈 key·일부 행의 키 부재는 정상이다. 예외에는
   사라진 필드·별칭·낯선 key만 싣고 값은 싣지 않는다. 상세는 `docs/anti_corruption.md`.
 - `HeritageClient(schema_drift="warn")`으로 경고만 남기게 낮출 수 있다(기본 `"raise"`).
+- 표 값은 `SourceField(aliases, verified, source)`(현재 전부 실측 `verified=True`), 예외에
+  `unverified_fields`. 모든 drift를 `krheritage` logger에 이름만으로 남긴다.
 
 ### 수정
 
-- khs.go.kr가 잘못된 요청에 주는 HTTP 200 HTML 오류 page를 빈 결과(목록 순회 종료·이미지 0장·행사 0건)로
+- khs.go.kr가 잘못된 요청에 주는 HTTP 200 HTML(XHTML namespace 포함) 오류 page를 빈 결과(목록 순회 종료·이미지 0장·행사 0건)로
   읽던 것을 `PayloadParseError`로 실패시킨다.
 
 ## [0.1.2] - 2026-11-29

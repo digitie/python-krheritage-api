@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from krheritage import HeritageClient
-from krheritage._drift import check_schema_drift
+from krheritage._drift import SourceField, check_schema_drift
 from krheritage.exceptions import PayloadParseError, SchemaDriftError
 from krheritage.services import EventService, SearchService
 from krheritage.services.event import EVENT_SCHEMA
@@ -85,7 +85,7 @@ async def test_live_list_keys_pass() -> None:
 
 @pytest.mark.parametrize("field", sorted(LIST_SCHEMA))
 async def test_renamed_list_key_is_schema_drift(field: str) -> None:
-    keys = _renamed(_live_keys("SearchKindOpenapiList"), LIST_SCHEMA[field])
+    keys = _renamed(_live_keys("SearchKindOpenapiList"), LIST_SCHEMA[field].aliases)
     with pytest.raises(SchemaDriftError) as caught:
         await _search(_list_xml(keys)).list()
     assert field in caught.value.missing_fields
@@ -103,7 +103,7 @@ async def test_live_detail_keys_pass() -> None:
 
 @pytest.mark.parametrize("field", sorted(set(DETAIL_SCHEMA) - set(LIST_SCHEMA)))
 async def test_renamed_detail_key_is_schema_drift(field: str) -> None:
-    keys = _renamed(_live_keys("SearchKindOpenapiDt"), DETAIL_SCHEMA[field])
+    keys = _renamed(_live_keys("SearchKindOpenapiDt"), DETAIL_SCHEMA[field].aliases)
     body = f"<result><item>{_item(keys)}</item></result>".encode()
     with pytest.raises(SchemaDriftError) as caught:
         await _search(body).details("11", "00010000000", "11")
@@ -129,7 +129,7 @@ async def test_live_event_fixture_and_keys_pass() -> None:
 
 @pytest.mark.parametrize("field", sorted(EVENT_SCHEMA))
 async def test_renamed_event_key_is_schema_drift(field: str) -> None:
-    keys = _renamed(_live_keys("selectEventListOpenapi"), EVENT_SCHEMA[field])
+    keys = _renamed(_live_keys("selectEventListOpenapi"), EVENT_SCHEMA[field].aliases)
     service = EventService(transport=FakeTransport(_event_xml(keys)), base_url=BASE)
     with pytest.raises(SchemaDriftError) as caught:
         await service.by_month(year=2026, month=12)
@@ -160,7 +160,7 @@ async def test_live_image_fixture_passes() -> None:
 @pytest.mark.parametrize("field", sorted(IMAGE_SCHEMA))
 async def test_renamed_image_tag_is_drift_not_zero_images(field: str) -> None:
     fixture = (FIXTURES / "image_list_11_0000010000000_11.xml").read_bytes()
-    tag = IMAGE_SCHEMA[field][0].encode()
+    tag = IMAGE_SCHEMA[field].aliases[0].encode()
     renamed = fixture.replace(b"<" + tag + b">", b"<new" + tag + b">").replace(
         b"</" + tag + b">", b"</new" + tag + b">"
     )
@@ -204,7 +204,9 @@ async def test_html_error_page_is_not_an_empty_success() -> None:
 
 def test_messages_carry_no_values() -> None:
     with pytest.raises(SchemaDriftError) as caught:
-        check_schema_drift("x", [{"secretKey": "SENSITIVE"}], {"name": ("nm",)})
+        check_schema_drift(
+            "x", [{"secretKey": "SENSITIVE"}], {"name": SourceField(("nm",), True, "실측")}
+        )
     assert "SENSITIVE" not in str(caught.value)
     assert caught.value.unmapped_keys == ("secretKey",)
     assert isinstance(caught.value, PayloadParseError)
@@ -217,3 +219,43 @@ async def test_client_passes_mode_to_services() -> None:
             assert client.event.schema_drift == "warn"
     with pytest.raises(ValueError, match="schema_drift"):
         HeritageClient(schema_drift="ignore")  # type: ignore[arg-type]
+
+
+# --- 적대 리뷰 반영(2026-12-02) ---------------------------------------------
+
+
+async def test_xhtml_error_page_with_namespace_is_not_an_empty_success() -> None:
+    page = (
+        b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">'
+        b"<body>error</body></html>"
+    )
+    with pytest.raises(PayloadParseError, match="HTML page"):
+        await _search(page).list()
+
+
+def test_every_declared_field_is_verified() -> None:
+    for table in (LIST_SCHEMA, DETAIL_SCHEMA, IMAGE_SCHEMA, EVENT_SCHEMA):
+        assert all(spec.verified for spec in table.values())
+
+
+def test_unverified_field_alone_only_warns(caplog: pytest.LogCaptureFixture) -> None:
+    schema = {
+        "name": SourceField(("nm",), True, "실측"),
+        "tel": SourceField(("tel",), False, "명세"),
+    }
+    with caplog.at_level(logging.WARNING, logger="krheritage"):
+        check_schema_drift("x", [{"nm": ""}], schema)
+    assert "tel<-['tel'][미검증]" in caplog.text
+    with pytest.raises(SchemaDriftError) as caught:
+        check_schema_drift("x", [{"other": ""}], schema)
+    assert caught.value.unverified_fields == ("tel",)
+
+
+def test_every_drift_is_logged_with_names_only(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING, logger="krheritage"):
+        with pytest.raises(SchemaDriftError):
+            check_schema_drift(
+                "x", [{"other": "SENSITIVE"}], {"name": SourceField(("nm",), True, "실측")}
+            )
+    assert "x schema drift" in caplog.text
+    assert "SENSITIVE" not in caplog.text

@@ -5,14 +5,20 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from krheritage._drift import SchemaDriftMode, check_schema_drift, model_aliases
+from krheritage._drift import (
+    FieldAliases,
+    SchemaDriftMode,
+    check_schema_drift,
+    live,
+    model_aliases,
+)
 from krheritage.models import HeritageEvent, PaginatedResult
 from krheritage.services._payload import int_value, parsed_result, result_items
 from krheritage.transport import Transport
 
 # 원천이 보내는 필드 → key 별칭(모델 alias). 2026-10·2026-12 live 응답 전 행에 16개 key가
 # 다 왔다. ``subTitle2``는 오지 않는다(선언 제외). title·address는 파생, 좌표는 원천에 없다.
-EVENT_SCHEMA: dict[str, tuple[str, ...]] = {
+EVENT_SCHEMA: FieldAliases = live({
     **model_aliases(
         HeritageEvent,
         "sn",
@@ -33,7 +39,7 @@ EVENT_SCHEMA: dict[str, tuple[str, ...]] = {
     ),
     # _event_mapping이 subTitle1을 subTitle로 옮긴다.
     "sub_title": ("subTitle", "subTitle1", "sub_title"),
-}
+})
 
 
 @dataclass(slots=True)

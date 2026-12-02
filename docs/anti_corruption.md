@@ -28,3 +28,9 @@ endpoint마다 "원천이 보내는 필드 → key 별칭" 표를 서비스 옆�
 - khs.go.kr는 잘못된 요청에 HTTP 200 HTML 오류 page를 준다. 그것을 빈 결과로 읽지 않고
   `PayloadParseError("HTML page instead of an API response")`로 실패시킨다.
 - 끄는 손잡이: `HeritageClient(schema_drift="warn")`은 `krheritage` logger 경고만 남긴다. 기본 `"raise"`.
+- 표의 각 필드는 `SourceField(aliases, verified, source)`다(krforest·knps·khoa 등과 같은 API). 지금은 전부
+  2026-12-02 실측이라 `verified=True`다. `verified=False` 필드만 사라지면 경고만 내고, 검증 필드와 함께
+  사라지면 예외 메시지에 `[미검증]`, 속성 `unverified_fields`로 싣는다. 승격은 읽기 전용 GET으로 key
+  이름을 `tests/fixtures/live_keys_<날짜>.json`에 남기고 표에서 `live(...)`로 바꾸는 것이다.
+- 모든 drift(경고·예외)는 `krheritage` logger에 필드·key 이름만으로 남는다.
+- HTML 판정은 root tag의 XML namespace를 떼고 본다(XHTML `{http://www.w3.org/1999/xhtml}html`).

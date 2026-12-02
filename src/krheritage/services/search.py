@@ -5,7 +5,13 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from krheritage._drift import SchemaDriftMode, check_schema_drift, model_aliases
+from krheritage._drift import (
+    FieldAliases,
+    SchemaDriftMode,
+    check_schema_drift,
+    live,
+    model_aliases,
+)
 from krheritage.models import HeritageDetail, HeritageImage, HeritageSummary, PaginatedResult
 from krheritage.services._payload import (
     clean_html_text,
@@ -28,7 +34,7 @@ _KEY_FIELDS: dict[str, tuple[str, ...]] = {
     "key.ccba_asno": ("ccbaAsno", "ccba_asno"),
     "key.ccba_ctcd": ("ccbaCtcd", "ccba_ctcd"),
 }
-LIST_SCHEMA: dict[str, tuple[str, ...]] = {
+_LIST_FIELDS: dict[str, tuple[str, ...]] = {
     **_KEY_FIELDS,
     # imageUrl은 목록에 오지 않는다(상세에만). license는 원천 필드가 아니다.
     **model_aliases(
@@ -43,14 +49,17 @@ LIST_SCHEMA: dict[str, tuple[str, ...]] = {
         "latitude",
     ),
 }
-DETAIL_SCHEMA: dict[str, tuple[str, ...]] = {
-    **LIST_SCHEMA,
-    **model_aliases(
-        HeritageDetail, "image_url", "quantity", "designated_at", "location_text", "content"
-    ),
-}
-IMAGE_SCHEMA: dict[str, tuple[str, ...]] = model_aliases(
-    HeritageImage, "sn", "image_url", "image_nuri", "description"
+LIST_SCHEMA: FieldAliases = live(_LIST_FIELDS)
+DETAIL_SCHEMA: FieldAliases = live(
+    {
+        **_LIST_FIELDS,
+        **model_aliases(
+            HeritageDetail, "image_url", "quantity", "designated_at", "location_text", "content"
+        ),
+    }
+)
+IMAGE_SCHEMA: FieldAliases = live(
+    model_aliases(HeritageImage, "sn", "image_url", "image_nuri", "description")
 )
 
 

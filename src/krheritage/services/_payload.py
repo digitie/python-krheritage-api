@@ -67,7 +67,11 @@ def _raise_for_error_envelope(payload: Mapping[str, Any]) -> None:
 
 
 def _is_html_page(payload: Mapping[str, Any]) -> bool:
-    return len(payload) == 1 and str(next(iter(payload))).strip().lower() == "html"
+    if len(payload) != 1:
+        return False
+    # XHTML은 lxml이 root tag를 ``{http://www.w3.org/1999/xhtml}html``로 준다 — namespace를 뗀다.
+    tag = str(next(iter(payload))).strip()
+    return tag.rsplit("}", 1)[-1].lower() == "html"
 
 
 def _is_error_code(code: Any) -> bool:

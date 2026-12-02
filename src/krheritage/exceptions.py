@@ -67,11 +67,14 @@ class SchemaDriftError(PayloadParseError):
         endpoint: str,
         missing_fields: dict[str, tuple[str, ...]],
         unmapped_keys: tuple[str, ...] = (),
+        unverified_fields: tuple[str, ...] = (),
     ) -> None:
         super().__init__(message, 0, b"")
         self.endpoint = endpoint
         self.missing_fields = missing_fields
         self.unmapped_keys = unmapped_keys
+        # 사라진 필드 중 실측 없이 명세로만 아는 것(메시지의 ``[미검증]``).
+        self.unverified_fields = unverified_fields
 
     def __str__(self) -> str:
         return self.reason
