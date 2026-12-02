@@ -13,7 +13,15 @@ from krheritage.transport.parser import xml_root
 
 def parsed_result(content: bytes, *, api_key: str | None = None) -> Mapping[str, Any]:
     try:
-        return unwrap_result(parse_payload(content))
+        payload = parse_payload(content)
+        if _is_html_page(payload):
+            # khs.go.kr는 잘못된 요청에 HTTP 200 HTML 오류 page를 준다. lxml recover가 그것을
+            # ``{"html": ...}``로 읽으면 item이 없어 **빈 결과가 성공으로** 나간다(목록 순회가
+            # 거기서 끝나고 이미지는 0건). API 응답이 아니라고 실패시킨다.
+            raise PayloadParseError(
+                "HTML page instead of an API response", len(content), content.lstrip()[:80]
+            )
+        return unwrap_result(payload)
     except ApiErrorResponse as exc:
         exc.message = redact_sensitive(exc.message, api_key=api_key)
         exc.payload = redact_sensitive(exc.payload, api_key=api_key)
@@ -58,6 +66,10 @@ def _raise_for_error_envelope(payload: Mapping[str, Any]) -> None:
             raise ApiErrorResponse(code=code, message=message, payload=dict(payload))
 
 
+def _is_html_page(payload: Mapping[str, Any]) -> bool:
+    return len(payload) == 1 and str(next(iter(payload))).strip().lower() == "html"
+
+
 def _is_error_code(code: Any) -> bool:
     try:
         return int(str(code).strip()) >= 400
@@ -83,6 +95,20 @@ def result_items(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 _IMAGE_ROW_TAGS = frozenset({"sn", "imageNuri", "imageUrl", "ccimDesc"})
+
+
+def image_item_tags(content: bytes) -> list[set[str]]:
+    """``SearchImageOpenapi`` 응답의 ``<item>``마다 직계 자식 tag 집합(형식 변경 검사용).
+
+    :func:`image_rows`는 아는 tag만 모으므로 이름이 바뀐 tag가 보이지 않는다.
+    """
+
+    if _is_json_body(content):
+        return []
+    root = xml_root(content)
+    return [
+        {child.tag for child in item if isinstance(child.tag, str)} for item in root.iter("item")
+    ]
 
 
 def image_rows(content: bytes) -> list[dict[str, str]]:

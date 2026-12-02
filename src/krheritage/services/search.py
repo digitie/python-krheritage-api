@@ -5,10 +5,12 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from krheritage._drift import SchemaDriftMode, check_schema_drift, model_aliases
 from krheritage.models import HeritageDetail, HeritageImage, HeritageSummary, PaginatedResult
 from krheritage.services._payload import (
     clean_html_text,
     heritage_model_mapping,
+    image_item_tags,
     image_rows,
     int_value,
     parsed_result,
@@ -18,6 +20,39 @@ from krheritage.transport import Transport
 
 logger = logging.getLogger(__name__)
 
+# 원천이 보내는 필드 → key 별칭(모델 alias에서 만든다 — 파서와 같은 표). 2026-12-02 live
+# 응답(국보·사적·천연기념물 목록 각 30행, 상세 5건, 숭례문 이미지 28건)으로 맞췄다.
+_KEY_FIELDS: dict[str, tuple[str, ...]] = {
+    # heritage_model_mapping이 camelCase·snake_case를 둘 다 읽는다.
+    "key.ccba_kdcd": ("ccbaKdcd", "ccba_kdcd"),
+    "key.ccba_asno": ("ccbaAsno", "ccba_asno"),
+    "key.ccba_ctcd": ("ccbaCtcd", "ccba_ctcd"),
+}
+LIST_SCHEMA: dict[str, tuple[str, ...]] = {
+    **_KEY_FIELDS,
+    # imageUrl은 목록에 오지 않는다(상세에만). license는 원천 필드가 아니다.
+    **model_aliases(
+        HeritageSummary,
+        "name_ko",
+        "name_en",
+        "category",
+        "region",
+        "sigungu",
+        "owner",
+        "longitude",
+        "latitude",
+    ),
+}
+DETAIL_SCHEMA: dict[str, tuple[str, ...]] = {
+    **LIST_SCHEMA,
+    **model_aliases(
+        HeritageDetail, "image_url", "quantity", "designated_at", "location_text", "content"
+    ),
+}
+IMAGE_SCHEMA: dict[str, tuple[str, ...]] = model_aliases(
+    HeritageImage, "sn", "image_url", "image_nuri", "description"
+)
+
 
 @dataclass(slots=True)
 class SearchService:
@@ -26,6 +61,7 @@ class SearchService:
     transport: Transport
     base_url: str
     api_key: str | None = field(default=None, repr=False)
+    schema_drift: SchemaDriftMode = "raise"
 
     async def list(
         self,
@@ -57,10 +93,11 @@ class SearchService:
             await self.transport.get(f"{self.base_url}/SearchKindOpenapiList.do", params=params),
             api_key=self.api_key,
         )
-        items = [
-            HeritageSummary.model_validate(heritage_model_mapping(item))
-            for item in result_items(result)
-        ]
+        rows = result_items(result)
+        check_schema_drift(
+            "SearchKindOpenapiList", rows, LIST_SCHEMA, mode=self.schema_drift
+        )
+        items = [HeritageSummary.model_validate(heritage_model_mapping(item)) for item in rows]
         return PaginatedResult[HeritageSummary](
             total=int_value(result.get("totalCnt"), len(items)),
             page=int_value(result.get("pageIndex"), page),
@@ -84,6 +121,7 @@ class SearchService:
             api_key=self.api_key,
         )
         raw = _first_item_or_result(result)
+        check_schema_drift("SearchKindOpenapiDt", [raw], DETAIL_SCHEMA, mode=self.schema_drift)
         mapped = heritage_model_mapping(raw)
         content = raw.get("content")
         # content_html is the provider's raw, unsanitized HTML — callers must
@@ -116,6 +154,11 @@ class SearchService:
         content = await self.transport.get(f"{self.base_url}/SearchImageOpenapi.do", params=params)
         # Error envelopes raise here exactly like the other endpoints.
         parsed_result(content, api_key=self.api_key)
+        # Rows without imageUrl are dropped below, so a renamed tag would silently
+        # yield no images -- check the raw item tags first.
+        check_schema_drift(
+            "SearchImageOpenapi", image_item_tags(content), IMAGE_SCHEMA, mode=self.schema_drift
+        )
         return tuple(
             HeritageImage.model_validate(row)
             for row in image_rows(content)

@@ -2,6 +2,21 @@
 
 이 프로젝트의 주요 변경 사항을 기록한다.
 
+## [Unreleased]
+
+### 추가
+
+- 형식 변경 감지: 국가유산 목록·상세·이미지·행사 응답의 **모든 행에서** 선언 필드의 원천 key 별칭이
+  하나도 없으면 `SchemaDriftError`(`PayloadParseError` 하위)를 낸다. 종전엔 오류 없이 그 필드가 모든
+  행에서 None이었다(이미지는 tag가 바뀌면 0장). 값이 빈 key·일부 행의 키 부재는 정상이다. 예외에는
+  사라진 필드·별칭·낯선 key만 싣고 값은 싣지 않는다. 상세는 `docs/anti_corruption.md`.
+- `HeritageClient(schema_drift="warn")`으로 경고만 남기게 낮출 수 있다(기본 `"raise"`).
+
+### 수정
+
+- khs.go.kr가 잘못된 요청에 주는 HTTP 200 HTML 오류 page를 빈 결과(목록 순회 종료·이미지 0장·행사 0건)로
+  읽던 것을 `PayloadParseError`로 실패시킨다.
+
 ## [0.1.2] - 2026-11-29
 
 ### 추가
