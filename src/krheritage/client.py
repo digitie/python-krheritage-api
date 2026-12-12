@@ -39,9 +39,15 @@ class HeritageClient:
         timeout: float = 30.0,
         rate_limiter: AsyncTokenBucket | None = None,
         session: httpx.AsyncClient | None = None,
+        http_transport: httpx.AsyncBaseTransport | None = None,
         schema_drift: SchemaDriftMode = "raise",
     ) -> None:
-        """``schema_drift``: 원천 응답의 선언 필드 key가 통째로 사라졌을 때의 처리.
+        """``http_transport``: 내부 httpx client가 거칠 transport(호출 로그 래퍼 등).
+        빌려 쓰므로 ``aclose()``가 닫지 않는다. timeout·redirect는 라이브러리 설정을
+        유지하고, 연결 한도·재시도 같은 transport 수준 설정은 호출자 몫이다.
+        ``session``과 함께 주면 ``ValueError``.
+
+        ``schema_drift``: 원천 응답의 선언 필드 key가 통째로 사라졌을 때의 처리.
 
         기본 ``"raise"``는 :class:`~krheritage.exceptions.SchemaDriftError`, ``"warn"``은
         ``krheritage`` logger 경고만 남기고 종전처럼 None 필드로 계속한다.
@@ -53,7 +59,9 @@ class HeritageClient:
             max_rps=rate_limiter.max_rps if rate_limiter is not None else max_rps,
         )
         self._transport = AsyncHttpxTransport(
-            self.config, timeout=timeout, rate_limiter=rate_limiter, session=session
+            self.config, timeout=timeout, rate_limiter=rate_limiter,
+            session=session,
+            http_transport=http_transport,
         )
         self.rate_limiter = self._transport.rate_limiter
         self.search = SearchService(
