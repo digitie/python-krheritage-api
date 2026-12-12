@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import httpx
 
-from krheritage._httpx import send_after_token
+from krheritage._httpx import BorrowedAsyncTransport, send_after_token
 from krheritage._ratelimit import AsyncTokenBucket
 from krheritage.config import HeritageConfig
 from krheritage.exceptions import TransportError
@@ -37,7 +37,16 @@ class AsyncHttpxTransport:
         timeout: float = 30.0,
         rate_limiter: AsyncTokenBucket | None = None,
         session: httpx.AsyncClient | None = None,
+        http_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
+        """``http_transport``: 내부 httpx client가 거칠 transport(예: 호출 로그 래퍼).
+
+        timeout·redirect 설정은 그대로 두고 transport만 바꾼다. 빌려 쓰므로 닫지 않는다 —
+        수명은 호출자가 관리한다. transport 수준 설정(연결 한도·재시도·TLS)은
+        호출자 몫이다. ``session``과 함께 줄 수 없다(``ValueError``).
+        """
+        if session is not None and http_transport is not None:
+            raise ValueError("session and http_transport are mutually exclusive")
         self.rate_limiter = (
             rate_limiter if rate_limiter is not None else AsyncTokenBucket(config.max_rps)
         )
@@ -47,7 +56,13 @@ class AsyncHttpxTransport:
         self._client = (
             session
             if session is not None
-            else httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+            else httpx.AsyncClient(
+                timeout=timeout,
+                follow_redirects=True,
+                transport=(
+                    BorrowedAsyncTransport(http_transport) if http_transport is not None else None
+                ),
+            )
         )
         self._closed = False
         self._api_key = config.api_key

@@ -6,6 +6,12 @@
 
 ### 추가
 
+- `HeritageClient(http_transport=...)`(`AsyncHttpxTransport`도 같다): 내부 httpx client가 거칠
+  `httpx.AsyncBaseTransport`를 주입한다(예: 운영 콘솔 호출 로그 transport 래퍼). redirect 후속 요청도
+  같은 transport를 거친다. timeout·redirect 설정은 그대로이고, 연결 한도·재시도·TLS 같은 transport
+  수준 설정은 호출자 몫이다. **빌려 쓴다** — `aclose()`가 닫지 않으므로 수명은 호출자가 관리한다.
+  `session`과 함께 주면 `ValueError`. 생략하면 종전과 같다.
+
 - 형식 변경 감지: 국가유산 목록·상세·이미지·행사 응답의 **모든 행에서** 선언 필드의 원천 key 별칭이
   하나도 없으면 `SchemaDriftError`(`PayloadParseError` 하위)를 낸다. 종전엔 오류 없이 그 필드가 모든
   행에서 None이었다(이미지는 tag가 바뀌면 0장). 값이 빈 key·일부 행의 키 부재는 정상이다. 예외에는
