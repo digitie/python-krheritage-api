@@ -182,3 +182,41 @@ def test_save_fixture_refuses_overwrite_by_default(tmp_path: Path) -> None:
 
     # overwrite=True must succeed
     _save(overwrite=True)
+
+
+@pytest.mark.parametrize("bad_name", ["../outside", "a/b", r"a\b", "..", ".", "", "/abs"])
+def test_save_fixture_rejects_path_traversal_function_name(
+    tmp_path: Path, bad_name: str
+) -> None:
+    with pytest.raises(ValueError):
+        save_fixture(
+            base_dir=tmp_path,
+            function_name=bad_name,
+            case_name="case",
+            description="d",
+            input_data={},
+            request_data={},
+            response_data={},
+            parsed_result=None,
+            processed_result=None,
+        )
+
+
+def test_save_fixture_redacts_parsed_and_processed_with_api_key(tmp_path: Path) -> None:
+    path = save_fixture(
+        base_dir=tmp_path,
+        function_name="khs-search-list",
+        case_name="secret-echo",
+        description="desc",
+        input_data={},
+        request_data={},
+        response_data={},
+        parsed_result={"echo": "my-raw-secret-123"},
+        processed_result=[{"url": "https://x?serviceKey=my-raw-secret-123"}],
+        api_key="my-raw-secret-123",
+    )
+
+    text = path.read_text(encoding="utf-8")
+    assert "my-raw-secret-123" not in text
+    assert "<REDACTED>" in text
+    assert "+09:00" in text

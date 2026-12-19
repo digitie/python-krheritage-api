@@ -25,7 +25,7 @@ def parse_payload(content: bytes, content_type: str | None = None) -> dict[str, 
     if _is_json(content, content_type):
         try:
             loaded = json.loads(content.decode("utf-8-sig"))
-        except json.JSONDecodeError as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise PayloadParseError("invalid JSON payload", len(content), content[:80]) from exc
         return dict(loaded) if isinstance(loaded, Mapping) else {"items": loaded}
     return xml_to_dict(content)
@@ -41,7 +41,12 @@ def xml_root(content: bytes) -> Any:
 
     try:
         if lxml_etree is not None:
-            parser = lxml_etree.XMLParser(recover=True, resolve_entities=False)
+            parser = lxml_etree.XMLParser(
+                recover=True,
+                resolve_entities=False,
+                remove_comments=True,
+                remove_pis=True,
+            )
             root = lxml_etree.fromstring(content, parser=parser)
         else:
             root = stdlib_etree.fromstring(content)
@@ -53,7 +58,7 @@ def xml_root(content: bytes) -> Any:
 
 
 def _element_to_value(element: Any) -> Any:
-    children = list(element)
+    children = [child for child in element if isinstance(child.tag, str)]
     text = (element.text or "").strip()
     if not children:
         return text
@@ -74,5 +79,5 @@ def _element_to_value(element: Any) -> Any:
 def _is_json(content: bytes, content_type: str | None) -> bool:
     if content_type and "json" in content_type.lower():
         return True
-    stripped = content.lstrip()
+    stripped = content.removeprefix(b"\xef\xbb\xbf").lstrip()
     return stripped.startswith(b"{") or stripped.startswith(b"[")

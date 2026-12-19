@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from types import TracebackType
 from typing import Any
 
@@ -11,9 +12,11 @@ from krheritage._ratelimit import AsyncTokenBucket
 from krheritage.catalog import EndpointCatalogRow, get_api_catalog_entry
 from krheritage.config import HeritageConfig
 from krheritage.debug import DebugRun, debug_error, redact_sensitive
+from krheritage.exceptions import PayloadParseError
 from krheritage.models import HeritageDetail, HeritageSummary
 from krheritage.services import EventService, GisService, HeritageDetailService, SearchService
 from krheritage.services._payload import (
+    _is_html_page,
     clean_html_text,
     heritage_model_mapping,
     result_items,
@@ -34,7 +37,7 @@ class HeritageClient:
         self,
         *,
         api_key: str | None = None,
-        cache_dir: str | None = None,
+        cache_dir: str | Path | None = None,
         max_rps: float | None = None,
         timeout: float = 30.0,
         rate_limiter: AsyncTokenBucket | None = None,
@@ -143,12 +146,17 @@ class HeritageClient:
             )
 
         outgoing_params = dict(request_params)
+        parsed_url = httpx.URL(url)
         if (
             entry.credential_param
             and self.config.api_key
-            and httpx.URL(url).host == httpx.URL(self.config.data_go_kr_base_url).host
+            and parsed_url.host == httpx.URL(self.config.data_go_kr_base_url).host
+            and not any(
+                key.lower() == entry.credential_param.lower()
+                for key in (*outgoing_params.keys(), *parsed_url.params.keys())
+            )
         ):
-            outgoing_params.setdefault(entry.credential_param, self.config.api_key)
+            outgoing_params[entry.credential_param] = self.config.api_key
         request_info = {
             "method": "GET",
             "url": url,
@@ -193,6 +201,10 @@ class HeritageClient:
 
         try:
             raw_payload = parse_payload(body)
+            if _is_html_page(raw_payload):
+                raise PayloadParseError(
+                    "HTML page instead of an API response", len(body), body.lstrip()[:80]
+                )
         except Exception as exc:
             trace.append(f"payload parse failed: {exc.__class__.__name__}")
             return DebugRun(

@@ -24,6 +24,9 @@ class GisService:
         min_lat: float | None = None,
         max_lng: float | None = None,
         max_lat: float | None = None,
+        ccba_kdcd: str | None = None,
+        ccba_asno: str | None = None,
+        ccba_ctcd: str | None = None,
     ) -> GeoFeatureCollection:
         params = _without_none(
             {
@@ -31,6 +34,9 @@ class GisService:
                 "minLat": min_lat,
                 "maxLng": max_lng,
                 "maxLat": max_lat,
+                "ccbaKdcd": ccba_kdcd,
+                "ccbaAsno": ccba_asno,
+                "ccbaCtcd": ccba_ctcd,
             }
         )
         result = parsed_result(

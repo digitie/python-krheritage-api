@@ -304,3 +304,52 @@ async def test_gis_service_spca_returns_geo_feature_collection() -> None:
     assert collection.features[0].geometry is not None
     assert collection.features[0].geometry.type == "Point"
     assert collection.features[0].properties["gid"] == "AREA-1"
+
+
+async def test_gis_service_spca_unwraps_namespaced_response_and_spca_items() -> None:
+    transport = FakeTransport(
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <ns2:response xmlns:ns2="http://gis-heritage.go.kr/">
+          <spca>
+            <ccbaMnm>Seoul Sungnyemun</ccbaMnm>
+            <cnX>953661.64</cnX>
+            <cnY>1951310.81</cnY>
+          </spca>
+          <message><code>200</code><message>OK</message></message>
+          <totalCnt>1</totalCnt>
+        </ns2:response>
+        """
+    )
+    service = GisService(transport=transport, base_url="https://gis-heritage.go.kr/openapi")
+
+    collection = await service.spca(ccba_kdcd="11")
+
+    assert len(collection.features) == 1
+    assert collection.features[0].properties["ccbaMnm"] == "Seoul Sungnyemun"
+    assert transport.calls[0][1] == {"ccbaKdcd": "11"}
+
+
+async def test_event_service_validates_month_and_uses_today_for_partial_date() -> None:
+    transport = FakeTransport(EVENT_FIXTURE.read_bytes())
+    service = EventService(transport=transport, base_url="http://www.khs.go.kr/cha")
+
+    with pytest.raises(ValueError, match="month"):
+        await service.by_month(year=2026, month=13)
+
+    with pytest.raises(ValueError, match="search_year"):
+        _ = [item async for item in service.iter_months(search_year="invalid")]
+
+    events = [
+        item
+        async for item in service.iter_months(search_month=10, today=date(2025, 1, 15))
+    ]
+    assert len(events) == 4
+    assert transport.calls[0][1] == {"searchYear": "2025", "searchMonth": "10"}
+
+
+async def test_search_service_iter_all_details_rejects_unknown_filter_kwargs() -> None:
+    transport = FakeTransport()
+    service = SearchService(transport=transport, base_url="http://www.khs.go.kr/cha")
+
+    with pytest.raises(TypeError):
+        _ = [item async for item in service.iter_all_details(unknown_filter="x")]

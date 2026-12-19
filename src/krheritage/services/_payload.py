@@ -35,7 +35,7 @@ def parsed_result(content: bytes, *, api_key: str | None = None) -> Mapping[str,
 
 
 def unwrap_result(payload: Mapping[str, Any]) -> Mapping[str, Any]:
-    """Raise on a provider error envelope, then return the ``result`` node.
+    """Raise on a provider error envelope, then return the unwrapped root node.
 
     Split out from :func:`parsed_result` so callers that already hold a
     parsed payload (e.g. the debug UI's raw-response inspector) can reuse
@@ -43,7 +43,14 @@ def unwrap_result(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     """
 
     _raise_for_error_envelope(payload)
-    result = payload.get("result", payload)
+    if "result" in payload:
+        result: Any = payload["result"]
+    elif len(payload) == 1:
+        root_key, root_value = next(iter(payload.items()))
+        local_name = str(root_key).rsplit("}", 1)[-1].lower()
+        result = root_value if local_name in {"result", "response"} else payload
+    else:
+        result = payload
     return result if isinstance(result, Mapping) else {"items": result}
 
 
@@ -62,7 +69,12 @@ def _raise_for_error_envelope(payload: Mapping[str, Any]) -> None:
         message_obj = node.get("message")
         if isinstance(message_obj, Mapping) and _is_error_code(message_obj.get("code")):
             code = str(message_obj.get("code"))
-            message = str(message_obj.get("text") or message_obj.get("msg") or code)
+            message = str(
+                message_obj.get("text")
+                or message_obj.get("msg")
+                or message_obj.get("message")
+                or code
+            )
             raise ApiErrorResponse(code=code, message=message, payload=dict(payload))
 
 
@@ -88,6 +100,7 @@ def result_items(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         or result.get("list")
         or result.get("data")
         or result.get("row")
+        or result.get("spca")
     )
     if value is None:
         return []
@@ -146,7 +159,7 @@ def image_rows(content: bytes) -> list[dict[str, str]]:
 
 
 def _is_json_body(content: bytes) -> bool:
-    stripped = content.lstrip()
+    stripped = content.removeprefix(b"\xef\xbb\xbf").lstrip()
     return stripped.startswith((b"{", b"["))
 
 
