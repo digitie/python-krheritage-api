@@ -92,3 +92,58 @@ async def test_max_pages_still_caps_the_walk() -> None:
     [item async for item in service.iter_pages(page_size=10, max_pages=2)]
 
     assert service.requested == [1, 2]
+
+
+async def test_max_pages_zero_yields_nothing() -> None:
+    service = _StubSearchService([_page(10, total=100, page_no=1, size=10)])
+
+    pages = [item async for item in service.iter_pages(page_size=10, max_pages=0)]
+
+    assert pages == []
+    assert service.requested == []
+
+
+async def test_server_capped_page_unit_uses_returned_size() -> None:
+    # Caller asks for page_size=100, server caps pageUnit to 10 with total=25 -> 3 pages.
+    service = _StubSearchService(
+        [
+            _page(10, total=25, page_no=1, size=10),
+            _page(10, total=25, page_no=2, size=10),
+            _page(5, total=25, page_no=3, size=10),
+        ]
+    )
+
+    pages = [item async for item in service.iter_pages(page_size=100)]
+
+    assert service.requested == [1, 2, 3]
+    assert sum(len(page.items) for page in pages) == 25
+
+
+async def test_missing_total_cnt_in_list_xml_pages_until_empty() -> None:
+    class _XmlTransport:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def get(self, url: str, params: dict[str, Any] | None = None) -> bytes:
+            self.calls += 1
+            if self.calls <= 2:
+                return (
+                    b"<result><pageUnit>1</pageUnit><pageIndex>"
+                    + str(self.calls).encode()
+                    + b"</pageIndex><item><ccbaKdcd>11</ccbaKdcd><ccbaAsno>0001</ccbaAsno>"
+                    b"<ccbaCtcd>11</ccbaCtcd><ccbaMnm1>Item</ccbaMnm1></item></result>"
+                )
+            return b"<result><pageUnit>1</pageUnit><pageIndex>3</pageIndex></result>"
+
+        async def aclose(self) -> None:
+            pass
+
+    transport = _XmlTransport()
+    service = SearchService(
+        transport=transport, base_url="https://www.khs.go.kr/cha", schema_drift="warn"
+    )
+
+    pages = [page async for page in service.iter_pages(page_size=1)]
+
+    assert len(pages) == 2
+    assert transport.calls == 3

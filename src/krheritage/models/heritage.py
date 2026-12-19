@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from pydantic import Field, field_validator, model_validator
 
-from krheritage.codes import HeritageDomain, HeritageType, KoglLicense, domain_for_type
+from krheritage.codes import (
+    HeritageDomain,
+    HeritageType,
+    KoglLicense,
+    domain_for_type,
+    heritage_type_from_kdcd,
+)
 from krheritage.models.base import KrHeritageModel
 from krheritage.models.media import HeritageImage
 
@@ -27,10 +33,7 @@ class HeritageKey(KrHeritageModel):
 
     @property
     def heritage_type(self) -> HeritageType | None:
-        try:
-            return HeritageType(int(self.ccba_kdcd)) if self.ccba_kdcd else None
-        except (TypeError, ValueError):
-            return None
+        return heritage_type_from_kdcd(self.ccba_kdcd)
 
     @property
     def natural_key(self) -> str:

@@ -108,7 +108,7 @@ class SearchService:
         )
         items = [HeritageSummary.model_validate(heritage_model_mapping(item)) for item in rows]
         return PaginatedResult[HeritageSummary](
-            total=int_value(result.get("totalCnt"), len(items)),
+            total=int_value(result.get("totalCnt"), 0),
             page=int_value(result.get("pageIndex"), page),
             size=int_value(result.get("pageUnit"), page_size),
             items=items,
@@ -192,6 +192,8 @@ class SearchService:
         With no trustworthy total we keep paging and let an empty page end
         it -- one extra request at the tail is the price of not guessing.
         """
+        if max_pages is not None and max_pages <= 0:
+            return
         page = 1
         while True:
             result = await self.list(page_size=page_size, page=page, **filters)
@@ -200,8 +202,9 @@ class SearchService:
             yield result
             if max_pages is not None and page >= max_pages:
                 return
-            if page_size > 0 and result.total:
-                total_pages = (result.total + page_size - 1) // page_size
+            effective_page_size = result.size if result.size > 0 else page_size
+            if effective_page_size > 0 and result.total:
+                total_pages = (result.total + effective_page_size - 1) // effective_page_size
                 if page >= total_pages:
                     return
             page += 1
@@ -213,23 +216,10 @@ class SearchService:
         max_pages: int | None = None,
         **filters: Any,
     ) -> AsyncIterator[HeritageDetail]:
-        accepted_filters = {
-            key: filters[key]
-            for key in (
-                "ccba_kdcd",
-                "ccba_ctcd",
-                "ccba_asno",
-                "st_ccba_asdt",
-                "st_ccba_aedt",
-                "ccba_cndt",
-                "ccba_mnm1",
-            )
-            if key in filters
-        }
         async for page in self.iter_pages(
             page_size=page_size,
             max_pages=max_pages,
-            **accepted_filters,
+            **filters,
         ):
             for summary in page.items:
                 ccba_kdcd = summary.key.ccba_kdcd

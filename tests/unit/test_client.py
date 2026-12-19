@@ -129,3 +129,23 @@ async def test_timeout_is_threaded_through_to_the_httpx_client() -> None:
         assert client._transport._client.timeout.connect == 5.0
     finally:
         await client.aclose()
+
+
+async def test_debug_fetch_rejects_html_error_page_for_xml_entry() -> None:
+    client, _fake = _client_with_fake_transport(b"<html><body>Error Page</body></html>")
+
+    run = await client.debug_fetch("khs-search-list", params={})
+
+    assert run.error is not None
+    assert run.error["type"] == "PayloadParseError"
+    assert run.error["failure_kind"] == "parse"
+    assert run.processed is None
+
+
+def test_top_level_exports_exceptions() -> None:
+    import krheritage
+
+    assert issubclass(krheritage.ApiErrorResponse, krheritage.KrHeritageError)
+    assert issubclass(krheritage.TransportError, krheritage.KrHeritageError)
+    assert issubclass(krheritage.PayloadParseError, krheritage.KrHeritageError)
+    assert issubclass(krheritage.SchemaDriftError, krheritage.PayloadParseError)

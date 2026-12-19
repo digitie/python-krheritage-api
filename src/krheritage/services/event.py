@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from krheritage._drift import (
@@ -52,6 +52,10 @@ class EventService:
     schema_drift: SchemaDriftMode = "raise"
 
     async def by_month(self, *, year: int, month: int) -> tuple[HeritageEvent, ...]:
+        if year < 1:
+            raise ValueError(f"year must be >= 1, got {year!r}")
+        if not (1 <= month <= 12):
+            raise ValueError(f"month must be between 1 and 12, got {month!r}")
         params = {
             "searchYear": f"{year:04d}",
             "searchMonth": f"{month:02d}",
@@ -86,20 +90,38 @@ class EventService:
         today: date | None = None,
         **_unused: Any,
     ) -> AsyncIterator[HeritageEvent]:
+        anchor = today or _kst_today()
         if search_year is not None or search_month is not None:
-            year = int_value(search_year, date.today().year)
-            month = int_value(search_month, date.today().month)
+            year = _parse_int_arg("search_year", search_year, anchor.year)
+            month = _parse_int_arg("search_month", search_month, anchor.month)
             for item in await self.by_month(year=year, month=month):
                 yield item
             return
 
-        anchor = today or date.today()
         start = _month_offset(anchor.year, anchor.month, -int_value(months_back, 1))
         total_months = int_value(months_back, 1) + int_value(months_ahead, 12) + 1
         for offset in range(total_months):
             year, month = _month_offset(start[0], start[1], offset)
             for item in await self.by_month(year=year, month=month):
                 yield item
+
+
+_KST = timezone(timedelta(hours=9))
+
+
+def _kst_today() -> date:
+    return datetime.now(_KST).date()
+
+
+def _parse_int_arg(name: str, value: int | str | None, default: int) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid {name}: {value!r}") from exc
 
 
 def _event_mapping(raw: Mapping[str, Any]) -> dict[str, Any]:

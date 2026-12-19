@@ -61,3 +61,33 @@ _HERITAGE_TYPE_KO: dict[HeritageType, str] = {
     HeritageType.UNDESIGNATED_ARTIFACT: "비지정 유물",
 }
 
+# KHS OpenAPI 종목코드(``ccbaKdcd``) → ``HeritageType``(FORMAL_CD) 매핑.
+# 2026-12-20 live ``SearchKindOpenapiList.do`` 기준 실측 검증.
+KHS_KDCD_TO_HERITAGE_TYPE: dict[str, HeritageType] = {
+    "11": HeritageType.NATIONAL_TREASURE,
+    "12": HeritageType.TREASURE,
+    "13": HeritageType.HISTORIC_SITE,
+    "14": HeritageType.HISTORIC_SCENIC,
+    "15": HeritageType.SCENIC_SITE,
+    "16": HeritageType.NATURAL_MONUMENT,
+    "17": HeritageType.INTANGIBLE_NATIONAL,
+    "18": HeritageType.FOLKLORE_NATIONAL,
+    "21": HeritageType.TANGIBLE_LOCAL,
+    "22": HeritageType.INTANGIBLE_LOCAL,
+    "23": HeritageType.MEMORIAL_LOCAL,
+    "24": HeritageType.FOLKLORE_LOCAL,
+    "25": HeritageType.REGISTERED,
+    "31": HeritageType.HERITAGE_MATERIAL,
+    "79": HeritageType.REGISTERED,
+    "80": HeritageType.INTANGIBLE_LOCAL,
+}
+
+
+def heritage_type_from_kdcd(code: str | None) -> HeritageType | None:
+    """Resolve a KHS ``ccbaKdcd`` designation code into :class:`HeritageType`."""
+
+    if not code:
+        return None
+    return KHS_KDCD_TO_HERITAGE_TYPE.get(code.strip())
+
+
