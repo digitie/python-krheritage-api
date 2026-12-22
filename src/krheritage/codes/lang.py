@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from krheritage.codes._compat import StrEnum
+from enum import StrEnum
 
 
 class Lang(StrEnum):
