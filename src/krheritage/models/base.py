@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,10 +17,7 @@ class KrHeritageModel(BaseModel):
     )
 
 
-T = TypeVar("T")
-
-
-class PaginatedResult(KrHeritageModel, Generic[T]):
+class PaginatedResult[T](KrHeritageModel):
     """Uniform container for list/search responses."""
 
     total: int = 0
